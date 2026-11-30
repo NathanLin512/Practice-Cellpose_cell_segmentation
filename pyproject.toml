@@ -1,0 +1,21 @@
+[project]
+name = "cellpose-chloroplast-analysis"
+version = "0.1.0"
+description = "Local Apple Silicon (Metal/MPS) pipeline for Cellpose chloroplast segmentation and variation analysis."
+readme = "README_LOCAL.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "cellpose>=3.0",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "tifffile>=2024.1",
+    "scipy>=1.12",
+    "matplotlib>=3.8",
+    "pillow>=10.0",
+]
+
+[project.scripts]
+run-analysis = "scripts.run_analysis:main"
+
+[tool.uv]
+dev-dependencies = []

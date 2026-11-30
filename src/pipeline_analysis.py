@@ -23,7 +23,7 @@ def merge_params(user_params=None):
     return params
 
 
-def run_analysis(input_path, output_dir, params=None, z_axis=0, preview_frames=None):
+def run_analysis(input_path, output_dir, params=None, z_axis=0, preview_frames=None, prefer_gpu=True):
     params = merge_params(params)
     input_path = Path(input_path)
     output_dir = Path(output_dir)
@@ -41,6 +41,7 @@ def run_analysis(input_path, output_dir, params=None, z_axis=0, preview_frames=N
         flow_threshold=params["flow_threshold"],
         cellprob_threshold=params["cellprob_threshold"],
         min_size=params["min_size"],
+        gpu=prefer_gpu,
     )
 
     filtered_masks, summary_df, variation_df, label_ids, variation_matrix = analyze_clusters(
