@@ -53,7 +53,7 @@ def run_pipeline(input_path, output_dir, params=None, z_axis=0, generate_preview
 
     masks_path = save_tif(output_dir / "chloroplast_masks.tif", masks, dtype=np.uint16)
     filtered_path = save_tif(output_dir / "filtered_masks.tif", filtered_masks, dtype=np.uint16)
-    unified_path = save_tif(output_dir / "unified_golden_mask.tif", unified_mask, dtype=np.uint16)
+    unified_path = save_tif(output_dir / "unified_consensus_mask.tif", unified_mask, dtype=np.uint16)
 
     info_path = output_dir / "label_info.csv"
     info_df.to_csv(info_path, index=False)

@@ -1,4 +1,4 @@
-"""Preview image generation (matplotlib, non-interactive backend)."""
+"""Preview image and variation plot generation."""
 
 from pathlib import Path
 
@@ -11,7 +11,7 @@ import numpy as np
 from .io_utils import preview_frame_indices
 
 
-def save_preview(img, filtered_masks, unified_mask, threshold, out_path, max_frames=4):
+def save_preview(img, mask, out_path, title_prefix="Masks", max_frames=4, cmap="prism"):
     """Save a grid of original vs. overlay previews. Returns out_path."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -33,10 +33,10 @@ def save_preview(img, filtered_masks, unified_mask, threshold, out_path, max_fra
         axes[idx][0].axis("off")
 
         axes[idx][1].imshow(norm, cmap="gray")
-        m = filtered_masks[f].astype(float)
+        m = mask[f].astype(float)
         m_masked = np.ma.masked_where(m == 0, m)
-        axes[idx][1].imshow(m_masked, cmap="prism", alpha=0.5)
-        axes[idx][1].set_title(f"Frame {f} - Stable Masks (thr={threshold})")
+        axes[idx][1].imshow(m_masked, cmap=cmap, alpha=0.5)
+        axes[idx][1].set_title(f"Frame {f} - {title_prefix}")
         axes[idx][1].axis("off")
 
     plt.tight_layout()
@@ -45,8 +45,43 @@ def save_preview(img, filtered_masks, unified_mask, threshold, out_path, max_fra
     return out_path
 
 
+def plot_variation(label_ids, variation_matrix, status_map, threshold, out_path):
+    """Line plot of per-cluster change rate across frame transitions."""
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    n_trans = variation_matrix.shape[1]
+    x = list(range(n_trans))
+
+    fig, ax = plt.subplots(figsize=(10, 6))
+    for i, lid in enumerate(label_ids):
+        row = variation_matrix[i]
+        color = "#2ca02c" if status_map.get(int(lid)) == "Retained" else "#d62728"
+        ax.plot(x, row, marker="o", color=color, alpha=0.7, linewidth=1.5)
+    ax.axhline(threshold, color="gray", linestyle="--", linewidth=1, label=f"threshold={threshold}")
+    ax.set_xticks(x)
+    ax.set_xticklabels([f"{t}->{t+1}" for t in x], rotation=45)
+    ax.set_xlabel("Frame transition")
+    ax.set_ylabel("Change rate (1 - IoU)")
+    ax.set_title("Per-cluster variation across frames")
+    ax.set_ylim(0, 1.05)
+    ax.grid(True, alpha=0.3)
+    # legend for status colors
+    from matplotlib.lines import Line2D
+
+    legend_items = [
+        Line2D([0], [0], color="#2ca02c", lw=2, label="Retained"),
+        Line2D([0], [0], color="#d62728", lw=2, label="Filtered"),
+        Line2D([0], [0], color="gray", lw=1, linestyle="--", label=f"threshold={threshold}"),
+    ]
+    ax.legend(handles=legend_items, loc="best")
+    plt.tight_layout()
+    fig.savefig(str(out_path), dpi=120, bbox_inches="tight")
+    plt.close(fig)
+    return out_path
+
+
 def make_thumbnail_base64(path, max_width=512):
-    """Return a base64-encoded PNG thumbnail (or None on failure)."""
     try:
         from PIL import Image
         import base64

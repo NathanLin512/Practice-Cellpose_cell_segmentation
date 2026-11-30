@@ -1,19 +1,7 @@
-# Core (Colab usually has these; keep for reproducibility)
 numpy
 pandas
 tifffile
 scipy
 matplotlib
 Pillow
-
-# Segmentation
 cellpose
-
-# API
-fastapi
-uvicorn
-python-multipart
-pydantic
-
-# Tunnel (Colab)
-pyngrok

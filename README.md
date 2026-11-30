@@ -6,8 +6,8 @@
 
 - 對 3D（Z-stack）影像中的葉綠體進行 2D 逐層分割與跨層拼接。
 - 計算每個葉綠體群落在相鄰 Frame 間的 IoU 變動率，篩掉不穩定群落。
-- 對保留群落取跨所有 Frame 的像素交集，生成單一「黃金核心 2D Mask」。
-- 輸出 masks、filtered masks、黃金核心 mask、標籤資訊 CSV 與預覽圖，並打包成 zip 下載。
+- 對保留群落取跨所有 Frame 的像素交集，生成單一「共識 2D Mask」。
+- 輸出 masks、filtered masks、共識 mask、標籤資訊 CSV 與預覽圖，並打包成 zip 下載。
 
 ## 架構概覽
 
@@ -17,7 +17,8 @@ src/                 # 核心邏輯，不依賴 Web 框架
   io_utils.py        # tif 讀寫、軸向校正、zip 打包
   segmentation.py    # Cellpose 模型載入與推論（快取）
   stability.py       # 變動率計算與篩選
-  consensus.py       # 跨 Frame 交集 → 黃金核心 Mask
+  consensus.py       # 跨 Frame 交集 → 共識 Mask
+  measurements.py    # per-cluster 變動量分析
   visualize.py       # 預覽圖產生
   pipeline.py        # 串接上述步驟的高階函式
 
@@ -27,7 +28,7 @@ api/                 # FastAPI 層
   schemas.py         # 請求/回應模型
 
 notebooks/
-  colab_deploy.ipynb # Colab 一鍵啟動：安裝、掛載 Drive、啟動 API + cloudflared
+  colab_analysis.ipynb # Colab 分析流程：分割、變動量、篩選、.mat 輸出
 
 tests/
   test_pipeline.py   # 不需 GPU 的 smoke tests
@@ -73,7 +74,7 @@ Colab 上結果存於 Google Drive：`MyDrive/cellpose_results/{job_id}/`，包�
 
 - `chloroplast_masks.tif`
 - `filtered_masks.tif`
-- `unified_golden_mask.tif`
+- `unified_consensus_mask.tif`
 - `label_info.csv`
 - `preview.png`
 

@@ -1,4 +1,4 @@
-"""Build a single 2D 'golden' consensus mask from stable 3D masks."""
+"""Build a single 2D consensus mask from stable 3D masks."""
 
 
 import numpy as np
