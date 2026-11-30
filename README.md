@@ -1,63 +1,44 @@
-# Cellpose 葉綠體分割服務（Colab + API）
+# Cellpose 葉綠體變動量分析（Colab）
 
-本專案將原本的 Colab notebook `Cellpose_on_Chroloplasts.ipynb` 重構為可重用的 Python 套件與 FastAPI 服務，優先在 Google Colab 上執行，並可透過 HTTP API 呼叫。
+本專案將原本的 Colab notebook 重構為可重用的 Python 套件，專注於：
 
-## 專案目的
+- 讀取 3D（Z-stack）`.tif` 影像
+- 使用 Cellpose `cyto3` 進行 2D 逐層分割與跨層拼接
+- 計算每個 cluster 的 per-frame 變動量（1 - IoU）
+- 保留整體變動量低的 cluster
+- 生成共識 2D mask（跨 Frame 像素交集）
+- 輸出預覽圖、統計表、變動量圖與 `.mat`
 
-- 對 3D（Z-stack）影像中的葉綠體進行 2D 逐層分割與跨層拼接。
-- 計算每個葉綠體群落在相鄰 Frame 間的 IoU 變動率，篩掉不穩定群落。
-- 對保留群落取跨所有 Frame 的像素交集，生成單一「共識 2D Mask」。
-- 輸出 masks、filtered masks、共識 mask、標籤資訊 CSV 與預覽圖，並打包成 zip 下載。
+全程在 Google Colab 執行，不使用 API 或 tunnel。
 
 ## 架構概覽
 
 ```
-src/                 # 核心邏輯，不依賴 Web 框架
-  config.py          # 預設參數與路徑
-  io_utils.py        # tif 讀寫、軸向校正、zip 打包
-  segmentation.py    # Cellpose 模型載入與推論（快取）
-  stability.py       # 變動率計算與篩選
-  consensus.py       # 跨 Frame 交集 → 共識 Mask
-  measurements.py    # per-cluster 變動量分析
-  visualize.py       # 預覽圖產生
-  pipeline.py        # 串接上述步驟的高階函式
-
-api/                 # FastAPI 層
-  app.py             # 路由與健康檢查
-  jobs.py            # 串行工作佇列（單 GPU）
-  schemas.py         # 請求/回應模型
+src/
+  config.py            # 預設參數
+  io_utils.py          # tif 讀寫、軸向校正、zip
+  segmentation.py      # Cellpose 模型載入與推論
+  measurements.py      # per-cluster 變動量分析與篩選
+  consensus.py         # 跨 Frame 交集 → 共識 Mask
+  visualize.py         # 預覽圖與變動量圖
+  pipeline_analysis.py # 串接完整分析流程
 
 notebooks/
-  colab_analysis.ipynb # Colab 分析流程：分割、變動量、篩選、.mat 輸出
+  colab_analysis.ipynb # Colab 入口
 
 tests/
-  test_pipeline.py   # 不需 GPU 的 smoke tests
+  test_pipeline.py     # 不需 GPU 的 smoke tests
 ```
 
-資料流：`上傳 tif → io_utils 正規化 → segmentation → stability → consensus → visualize → 寫入結果目錄 → zip 下載`
+資料流：`讀 tif → 正規化 → Cellpose 分割 → 變動量分析 → 篩選 → 共識 mask → 預覽/圖表/.mat → 存 Drive`
 
 ## 快速開始（Colab）
 
-1. 開啟 `notebooks/colab_deploy.ipynb`。
-2. 依指示安裝套件、掛載 Google Drive。
-3. （免 token）本專案使用 Cloudflare Tunnel，無需設定 secret。
-4. 執行最後一格，取得公開 URL。
-
-## API 端點
-
-| 方法 | 路徑 | 說明 |
-|---|---|---|
-| GET | `/health` | 健康檢查、GPU 與模型狀態 |
-| POST | `/jobs` | 上傳 `.tif` 並建立工作 |
-| GET | `/jobs/{job_id}` | 查詢狀態與結果摘要 |
-| GET | `/jobs/{job_id}/result` | 下載結果 zip |
-| GET | `/jobs/{job_id}/files/{name}` | 下載單一檔案 |
-
-### POST /jobs 參數（multipart/form-data）
-
-- `file`：`.tif` 檔案（必填）
-- `diameter`、`change_rate_threshold`、`min_size`、`flow_threshold`、`stitch_threshold`、`cellprob_threshold`：可選，未填使用預設
-- `z_axis`：Z 軸位置（0/1/2），預設 0
+1. 開啟 https://colab.research.google.com
+2. File → Open notebook → GitHub → `NathanLin512/Practice-Cellpose_cell_segmentation`
+3. 選擇 `notebooks/colab_analysis.ipynb`
+4. Runtime → Change runtime type → T4 GPU
+5. 依序執行各格，並在第 4 格設定 `INPUT_TIF`
 
 ## 預設參數
 
@@ -68,32 +49,37 @@ tests/
 - `stitch_threshold=0.5`
 - `cellprob_threshold=0.0`
 
-## 結果目錄
+## 輸出（Google Drive：`MyDrive/cellpose_analysis/run_01/`）
 
-Colab 上結果存於 Google Drive：`MyDrive/cellpose_results/{job_id}/`，包含：
+- `masks.tif`：Cellpose 原始分割結果
+- `filtered_masks.tif`：保留的低變動 cluster
+- `consensus_mask.tif`：跨 Frame 交集的共識 2D mask
+- `label_info.csv`：cluster 摘要（frames、pixel_count、centroid、overall_change_rate、status）
+- `variation.csv`：每 cluster 每段變動率
+- `preview_segmentation.png`
+- `preview_filtered.png`
+- `preview_consensus.png`
+- `variation.png`：變動量變化圖
+- `result.mat`：僅含 `mask` (Y, X) 與 `cluster_ids`
 
-- `chloroplast_masks.tif`
-- `filtered_masks.tif`
-- `unified_consensus_mask.tif`
-- `label_info.csv`
-- `preview.png`
+## .mat 使用
 
-## 本地語法檢查
+```matlab
+data = load('result.mat');
+mask = data.mask;        % (Y, X)
+ids  = data.cluster_ids; % 保留的 cluster ids
+cluster_mask = (mask == ids(1));
+```
 
-本專案不在本地部署服務；本地僅做語法/測試檢查：
+## 本地檢查
 
 ```bash
-python -m pytest -q
+python -m compileall -q src
+python -c "import sys; sys.path.insert(0,'.'); import tests.test_pipeline as t; t.test_analyze_clusters_filters_unstable(); t.test_consensus_intersection(); t.test_preview_indices(); t.test_normalize_zyx(); t.test_variation_matrix_shape(); print('ok')"
 ```
 
 ## Git
 
-本專案使用 git 版本控制。請在 GitHub 建立空倉庫後推送：
-
 ```bash
-git init
-git add .
-git commit -m "Initial commit"
-git remote add origin https://github.com/<your-username>/Practice-Cellpose_cell_segmentation.git
-git push -u origin main
+git clone https://github.com/NathanLin512/Practice-Cellpose_cell_segmentation.git
 ```
