@@ -2,7 +2,7 @@
 
 ## 1. 目標
 
-將現有的 Colab 分析流程改為在 macOS（Apple Silicon）本地執行，使用 PyTorch MPS 後端加速 Cellpose 推論，並以 `uv` 管理 Python 環境與依賴。
+將現有的 cellpose 分析流程改為在 macOS（Apple Silicon）本地執行，使用 PyTorch MPS 後端加速 Cellpose 推論，並以 `uv` 管理 Python 環境與依賴。
 
 ## 2. 範圍
 

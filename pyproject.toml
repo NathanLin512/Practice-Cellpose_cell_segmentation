@@ -2,7 +2,7 @@
 name = "cellpose-chloroplast-analysis"
 version = "0.1.0"
 description = "Local Apple Silicon (Metal/MPS) pipeline for Cellpose chloroplast segmentation and variation analysis."
-readme = "README_LOCAL.md"
+readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "cellpose>=3.0",
@@ -17,5 +17,9 @@ dependencies = [
 [project.scripts]
 run-analysis = "scripts.run_analysis:main"
 
-[tool.uv]
-dev-dependencies = []
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src", "scripts"]

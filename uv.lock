@@ -42,7 +42,7 @@ wheels = [
 [[package]]
 name = "cellpose-chloroplast-analysis"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "cellpose" },
     { name = "matplotlib" },
@@ -66,9 +66,6 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.12" },
     { name = "tifffile", specifier = ">=2024.1" },
 ]
-
-[package.metadata.requires-dev]
-dev = []
 
 [[package]]
 name = "colorama"
