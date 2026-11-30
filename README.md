@@ -1,85 +1,112 @@
-# Cellpose 葉綠體變動量分析（Colab）
+# Cellpose 葉綠體分析（本地端，Apple Silicon）
 
-本專案將原本的 Colab notebook 重構為可重用的 Python 套件，專注於：
+本專案在 macOS（Apple Silicon）上以本地方式執行 Cellpose 葉綠體分割與變動量分析。環境使用 `uv` 管理，推論使用 PyTorch 的 MPS（Metal）後端。
 
-- 讀取 3D（Z-stack）`.tif` 影像
-- 使用 Cellpose `cyto3` 進行 2D 逐層分割與跨層拼接
-- 計算每個 cluster 的 per-frame 變動量（1 - IoU）
-- 保留整體變動量低的 cluster
-- 生成共識 2D mask（跨 Frame 像素交集）
-- 輸出預覽圖、統計表、變動量圖與 `.mat`
+## 需求
 
-全程在 Google Colab 執行，不使用 API 或 tunnel。
+- macOS 12.3 以上，Apple Silicon（arm64）
+- Python 3.11
+- `uv`（套件與虛擬環境管理）
 
-## 架構概覽
+安裝 `uv`：
 
-```
-src/
-  config.py            # 預設參數
-  io_utils.py          # tif 讀寫、軸向校正、zip
-  segmentation.py      # Cellpose 模型載入與推論
-  measurements.py      # per-cluster 變動量分析與篩選
-  consensus.py         # 跨 Frame 交集 → 共識 Mask
-  visualize.py         # 預覽圖與變動量圖
-  pipeline_analysis.py # 串接完整分析流程
-
-notebooks/
-  colab_analysis.ipynb # Colab 入口
-
-tests/
-  test_pipeline.py     # 不需 GPU 的 smoke tests
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-資料流：`讀 tif → 正規化 → Cellpose 分割 → 變動量分析 → 篩選 → 共識 mask → 預覽/圖表/.mat → 存 Drive`
+## 建立環境
 
-## 快速開始（Colab）
+```bash
+git clone https://github.com/NathanLin512/Practice-Cellpose_cell_segmentation.git
+cd Practice-Cellpose_cell_segmentation
 
-1. 開啟 https://colab.research.google.com
-2. File → Open notebook → GitHub → `NathanLin512/Practice-Cellpose_cell_segmentation`
-3. 選擇 `notebooks/colab_analysis.ipynb`
-4. Runtime → Change runtime type → T4 GPU
-5. 依序執行各格，並在第 4 格設定 `INPUT_TIF`
+uv python install 3.11
+uv sync
+```
 
-## 預設參數
+`uv sync` 會依 `pyproject.toml` 建立 `.venv` 並安裝依賴。
 
-- `diameter=30`
-- `change_rate_threshold=0.35`
-- `min_size=15`
-- `flow_threshold=0.4`
-- `stitch_threshold=0.5`
-- `cellprob_threshold=0.0`
+## 執行分析
 
-## 輸出（Google Drive：`MyDrive/cellpose_analysis/run_01/`）
+```bash
+uv run run-analysis \
+  --input /path/to/your.tif \
+  --output ./results/run_01 \
+  --diameter 30 \
+  --change-rate-threshold 0.35
+```
 
-- `masks.tif`：Cellpose 原始分割結果
-- `filtered_masks.tif`：保留的低變動 cluster
-- `consensus_mask.tif`：跨 Frame 交集的共識 2D mask
-- `label_info.csv`：cluster 摘要（frames、pixel_count、centroid、overall_change_rate、status）
-- `variation.csv`：每 cluster 每段變動率
+強制使用 CPU：
+
+```bash
+uv run run-analysis --input /path/to/your.tif --output ./results/run_01 --cpu
+```
+
+也可以使用 Python：
+
+```bash
+uv run python -c "
+import sys; sys.path.insert(0, '.')
+from src.pipeline_analysis import run_analysis
+r = run_analysis('/path/to/your.tif', './results/run_01', params={'diameter': 30})
+print(r['summary'])
+"
+```
+
+## 輸出
+
+輸出目錄包含：
+
+- `masks.tif`
+- `filtered_masks.tif`
+- `consensus_mask.tif`
+- `label_info.csv`
+- `variation.csv`
 - `preview_segmentation.png`
 - `preview_filtered.png`
 - `preview_consensus.png`
-- `variation.png`：變動量變化圖
-- `result.mat`：僅含 `mask` (Y, X) 與 `cluster_ids`
+- `variation.png`
+- `result.mat`（`mask` 為 (Y, X)，`cluster_ids` 為保留的 cluster）
 
-## .mat 使用
+## Apple Metal（MPS）說明
 
-```matlab
-data = load('result.mat');
-mask = data.mask;        % (Y, X)
-ids  = data.cluster_ids; % 保留的 cluster ids
-cluster_mask = (mask == ids(1));
+程式會依序檢查 CUDA、MPS、CPU。在 Apple Silicon 上會使用 `torch.device("mps")`。若某個運算在 MPS 不支援，可加上 `--cpu` 改用 CPU。
+
+## 專案結構
+
+```
+src/
+  config.py
+  io_utils.py
+  segmentation.py
+  measurements.py
+  consensus.py
+  visualize.py
+  pipeline_analysis.py
+scripts/
+  run_analysis.py
+pyproject.toml
 ```
 
 ## 本地檢查
 
 ```bash
-python -m compileall -q src
-python -c "import sys; sys.path.insert(0,'.'); import tests.test_pipeline as t; t.test_analyze_clusters_filters_unstable(); t.test_consensus_intersection(); t.test_preview_indices(); t.test_normalize_zyx(); t.test_variation_matrix_shape(); print('ok')"
+uv run python -m compileall -q src
+uv run python -c "import sys; sys.path.insert(0,'.'); import tests.test_pipeline as t; t.test_analyze_clusters_filters_unstable(); t.test_consensus_intersection(); t.test_preview_indices(); t.test_normalize_zyx(); t.test_variation_matrix_shape(); print('ok')"
 ```
 
-## Git
+## 技術引用
 
-```bash
-git clone https://github.com/NathanLin512/Practice-Cellpose_cell_segmentation.git
-```
+- Cellpose: Stringer, C., Wang, T., Michaelos, M., & Pachitariu, M. (2021). Cellpose: a generalist algorithm for cellular segmentation. *Nature Methods*, 18(1), 100-106. https://doi.org/10.1038/s41592-020-01018-x
+- PyTorch MPS backend: PyTorch. *Accelerated PyTorch training on Mac*. https://pytorch.org/blog/introducing-accelerated-pytorch-training-on-mac/
+- uv: Astral. *uv documentation*. https://docs.astral.sh/uv/
+- NumPy: Harris, C. R., et al. (2020). Array programming with NumPy. *Nature*, 585, 357-362. https://doi.org/10.1038/s41586-020-2649-2
+- pandas: McKinney, W. (2010). Data structures for statistical computing in Python. *Proceedings of the 9th Python in Science Conference*, 56-61.
+- SciPy: Virtanen, P., et al. (2020). SciPy 1.0: fundamental algorithms for scientific computing in Python. *Nature Methods*, 17, 261-272. https://doi.org/10.1038/s41592-019-0686-2
+- Matplotlib: Hunter, J. D. (2007). Matplotlib: A 2D graphics environment. *Computing in Science & Engineering*, 9(3), 90-95. https://doi.org/10.1109/MCSE.2007.55
+- tifffile: Gohlke, C. *tifffile*. https://github.com/cgohlke/tifffile
+- Pillow: Clark, A., et al. *Pillow*. https://python-pillow.org/
+
+## 計畫文件
+
+詳細的本地化計畫見 `PLAN_LOCAL.md`。
