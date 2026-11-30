@@ -27,7 +27,7 @@ api/                 # FastAPI 層
   schemas.py         # 請求/回應模型
 
 notebooks/
-  colab_deploy.ipynb # Colab 一鍵啟動：安裝、掛載 Drive、啟動 API + ngrok
+  colab_deploy.ipynb # Colab 一鍵啟動：安裝、掛載 Drive、啟動 API + cloudflared
 
 tests/
   test_pipeline.py   # 不需 GPU 的 smoke tests
@@ -39,7 +39,7 @@ tests/
 
 1. 開啟 `notebooks/colab_deploy.ipynb`。
 2. 依指示安裝套件、掛載 Google Drive。
-3. 在 Colab Secrets 設定 `NGROK_TOKEN`。
+3. （免 token）本專案使用 Cloudflare Tunnel，無需設定 secret。
 4. 執行最後一格，取得公開 URL。
 
 ## API 端點
