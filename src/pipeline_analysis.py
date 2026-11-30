@@ -76,12 +76,10 @@ def run_analysis(input_path, output_dir, params=None, z_axis=0, preview_frames=N
     # .mat (mask + cluster info)
     retained_ids = [int(x) for x in summary_df.loc[summary_df["status"] == "Retained", "label_id"]]
     mat_path = output_dir / "result.mat"
+    # 僅保留 2D mask (Y, X) 與 cluster id，方便後續在 MATLAB 指定 cluster
     sio.savemat(str(mat_path), {
-        "filtered_masks_3d": filtered_masks,
-        "consensus_mask_2d": consensus_mask,
-        "original_image": img,
+        "mask": consensus_mask.astype(np.uint16),
         "cluster_ids": np.array(retained_ids, dtype=int),
-        "all_cluster_ids": np.array(label_ids, dtype=int),
     })
 
     summary = {
